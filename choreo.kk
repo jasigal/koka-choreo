@@ -1,3 +1,5 @@
+import map
+
 // Framework
 
 // We don't have type level strings, so cheat a bit.
@@ -56,6 +58,60 @@ fun run-choreo(choreo : () -> <choreo<<exn|e>>,div,exn|e> a) : <div,exn|e> a
         comp(unwrap(value))
       resume(res)
   choreo()
+
+// Network effect
+
+effect network<e::E>
+  ctl run(comp : () -> <div|e> a) : a
+  ctl send(msg : a, loc : string) : ()
+  ctl recv(loc : string) : a
+  ctl broadcast(msg : a) : ()
+
+// Given a location `loc`, do the endpoint projection
+fun epp(loc' : string, choreo : () -> <choreo<<exn|e>>,div,exn|e> a) : <network<<exn|e>>,div,exn|e> a
+  with handler
+    ctl locally(loc, comp)
+      if loc.name == loc' then
+        val res = run(fn() {
+          wrap(comp(unwrap))
+        })
+        resume(res)
+      else
+        resume(Empty)
+    ctl comm(from, msg, to)
+      if from.name == loc' then
+        send(unwrap(msg), to.name)
+        resume(Empty)
+      else if to.name == loc' then
+        val res = wrap(recv(from.name))
+        resume(res)
+      else
+        resume(Empty)
+    ctl cond(loc, value, comp)
+      if loc.name == loc' then
+        val res =
+          broadcast(unwrap(value))
+          with epp(loc')
+          comp(unwrap(value))
+        resume(res)
+      else
+        val res =
+          val msg = recv(loc.name)
+          with epp(loc')
+          comp(msg)
+        resume(res)
+  with mask<network>
+  choreo()
+
+// Existential type using Rank-2 types
+// Types which can be turned into a string
+type dyn
+  Dyn(get : forall<r,e> (forall<a> (a, a -> e string) -> e r) -> e r)
+
+val test = Dyn(fn(f) {f(1, show)})
+
+fun print-dyn(x : dyn) : <console> ()
+  (x.get)(fn(y, showy) {print(showy(y))})
 
 // Example
 
