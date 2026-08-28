@@ -24,7 +24,7 @@ pub fun located/show(this : located<a,l>) : e string
 // as a `div` effect and so the types of these operations are `<choreo<e>,div>`
 // as opposed to `<choreo<e>>`.
 pub div effect choreo<e::E>
-  ctl locally(loc : proxy<l>, comp : (forall<b> located<b,l> -> <div|e> b) -> <div|e> a, ?enc : a -> string, ?dec : string -> exn a) : located<a,l>
+  ctl locally(loc : proxy<l>, comp : (forall<b> located<b,l> -> <div|e> b) -> <choreo<e>,div|e> a, ?enc : a -> string, ?dec : string -> exn a) : located<a,l>
   ctl comm(from : proxy<l1>, msg : located<a,l1>, to : proxy<l2>) : located<a,l2>
   ctl cond(loc : proxy<l>, value : located<a,l>, comp : a -> <choreo<e>,div|e> b) : b
 
@@ -54,7 +54,7 @@ pub fun run-choreo(choreo : () -> <choreo<<exn,console|e>>,div,exn,console|e> a)
   with handler
     ctl locally(loc, comp, ?enc, ?dec)
       println("choreo> started local computation at " ++ loc.name)
-      val res = wrap(comp(unwrap-console))
+      val res = wrap(run-choreo{comp(unwrap-console)})
       println("choreo> ended local computation at " ++ loc.name)
       resume(res)
     ctl comm(from, msg, to)
@@ -77,8 +77,8 @@ pub fun run-choreo(choreo : () -> <choreo<<exn,console|e>>,div,exn,console|e> a)
 
 alias location = string
 
-pub effect network<e::E>
-  ctl run(comp : () -> <div|e> a) : a
+pub div effect network<e::E>
+  ctl run(comp : () -> <network<e>,div|e> a) : a
   ctl send(msg : a, loc : location, ?enc : a -> string) : ()
   ctl recv(loc : location, ?dec : string -> exn a) : a
   ctl broadcast(msg : a, ?enc : a -> string) : ()
@@ -91,9 +91,7 @@ pub fun epp(loc' : string, choreo : () -> <choreo<<exn,console|e>>,div,exn,conso
       println(tag ++ "local computation for " ++ loc.name)
       if loc.name == loc' then
         println(tag ++ "running computation")
-        val res = run(fn() {
-          wrap(comp(unwrap), ?enc, ?dec)
-        })
+        val res = run({wrap(epp(loc') {comp(unwrap)}, ?enc, ?dec)})
         println(tag ++ "finished computation with " ++ ?enc(unwrap(res)))
         resume(res)
       else
@@ -170,8 +168,7 @@ pub fun run-network-local(net : local-network, self : location, comp : () -> <ne
     ctl choreo/run(m)
       println(tag ++ "running computation")
       val res =
-        with mask<async>
-        with mask<ndet>
+        with run-network-local(net, self)
         m()
       println(tag ++ "finished computation")
       resume(res)
@@ -188,7 +185,7 @@ pub fun run-network-local(net : local-network, self : location, comp : () -> <ne
       resume(?dec(msg))
     ctl broadcast(msg, ?enc)
       println(tag ++ "broadcasting message " ++ ?enc(msg))
-      run-network-local(net, self, fn() {foreach(net.locations, fn(loc) {send(msg, loc)})})
+      run-network-local(net, self, {foreach(net.locations, fn(loc) {send(msg, loc)})})
       println(tag ++ "finished broadcasting message")
       resume(())
   with mask<async>

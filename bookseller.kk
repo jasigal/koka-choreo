@@ -50,6 +50,7 @@ fun bookseller(name : string) : <choreo<<console|e>>,div,console|e> maybe<locate
   val title'   : located<string,seller> = (buyer, title) ~> seller
   println(tag ++ "seller getting price")
   val price    : located<int,seller>    = locally(seller) fn(un) {
+    with mask<choreo>
     println(tag ++ "seller calculating price")
     price-of(un(title'))
   }
@@ -57,6 +58,7 @@ fun bookseller(name : string) : <choreo<<console|e>>,div,console|e> maybe<locate
   val price'   : located<int,buyer>     = (seller, price) ~> buyer
   println(tag ++ "buyer making decision")
   val decision : located<bool,buyer>    = locally(buyer) fn(un) {
+    with mask<choreo>
     println(tag ++ "buyer calculating decision")
     un(price') <= budget
   }
@@ -69,6 +71,7 @@ fun bookseller(name : string) : <choreo<<console|e>>,div,console|e> maybe<locate
   if decided then
     println(tag ++ "seller getting date")
     val date  : located<int,seller> = locally(seller) fn(un) {
+      with mask<choreo>
       println(tag ++ "buyer calculating date")
       delivery-date(un(title'))
     }
