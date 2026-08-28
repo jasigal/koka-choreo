@@ -14,9 +14,7 @@ abstract type located<a::V,l::V>
   Wrap(unwrap : a, ?enc : a -> string, ?dec : string -> exn a)
   Empty(?enc : a -> string, ?dec : string -> exn a)
 
-// Automatically generated.
-// Shows a string representation of the `located` type.
-pub fun located/show(this : located<a,b>) : e string
+pub fun located/show(this : located<a,l>) : e string
   match this
     Wrap(unwrap, ?enc) -> "Wrap(unwrap: " ++ unwrap.?enc ++ ")"
     Empty -> "Empty"
@@ -121,11 +119,16 @@ pub fun epp(loc' : string, choreo : () -> <choreo<<exn,console|e>>,div,exn,conso
         println(tag ++ "doing nothing")
         resume(Empty(?enc, ?dec))
     ctl cond(loc, value, comp)
+      val (?enc, ?dec) =
+        match value {
+          Wrap(_, e, d) -> (e, d)
+          Empty(e, d) -> (e, d)
+        }
       println(tag ++ "branching")
       if loc.name == loc' then
         val res =
-          val Wrap(value', ?enc) = value
-          println(tag ++ "broadcasting " ++ ?enc(value'))
+          val Wrap(value') = value
+          println(tag ++ "broadcasting")
           broadcast(value')
           println(tag ++ "finished broadcasting")
           with epp(loc')
@@ -136,7 +139,6 @@ pub fun epp(loc' : string, choreo : () -> <choreo<<exn,console|e>>,div,exn,conso
         resume(res)
       else
         val res =
-          val Wrap(_, ?enc, ?dec) = value
           println(tag ++ "receiving from " ++ loc.name)
           val msg = recv(loc.name)
           println(tag ++ "got " ++ ?enc(msg))
@@ -192,13 +194,3 @@ pub fun run-network-local(net : local-network, self : location, comp : () -> <ne
   with mask<async>
   with mask<ndet>
   comp()
-
-// Existential type using Rank-2 types
-// Types which can be turned into a string
-type dyn
-  Dyn(get : forall<r,e> (forall<a> (a, a -> e string) -> e r) -> e r)
-
-val test = Dyn(fn(f) {f(1, show)})
-
-fun print-dyn(x : dyn) : <console> ()
-  (x.get)(fn(y, showy) {print(showy(y))})

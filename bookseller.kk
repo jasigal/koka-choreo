@@ -78,8 +78,8 @@ fun bookseller(name : string) : <choreo<<console|e>>,div,console|e> maybe<locate
   else
     Nothing
 
-// Prints:
-//   Just(Wrap(unwrap: 91))
+// Run the choreography in a single-thread
+// res = Just(Wrap(unwrap: 91))
 // i.e. the result of `delivery-date`
 fun main()
   val res =
@@ -88,11 +88,18 @@ fun main()
   // Koka knows how to `show` our type from above so this works
   println(res)
 
+// Run the choreography using async channel model of a network
+// res = [Just(Just(Wrap(unwrap: 91))),Just(Just(Empty))]
+// i.e. the result of `delivery-date` is at the buyer, seller has nothing
 fun main-async()
-  val net = new-local-network(["buyer", "seller"])
-  val buyer-comp = fn() {run-network-local(net, "buyer", fn() {epp("buyer", fn() {bookseller("B")})})}
-  val seller-comp = fn() {run-network-local(net, "seller", fn() {epp("seller", fn() {bookseller("S")})})}
+  val participants = [buyer.name, seller.name]
+  val net = new-local-network(participants)
+  val project = fn(name) fn() {
+    with run-network-local(net, name)
+    with epp(name)
+    bookseller(name)
+  }
   println("Started running")
-  val res = list/interleavedx([buyer-comp, seller-comp])
+  val res = list/interleavedx(participants.map(project)).map(exn/maybe)
   println("Results are:")
-  println(res.map(exn/maybe))
+  println(res)
