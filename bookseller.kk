@@ -1,30 +1,30 @@
 import choreo
 import std/async/async
 
-fun string/dec(x : string) : exn string
-  x
+val string/serializer : serializer<string> = Serializer(fn(x) x, fn(x) x)
 
-fun string/enc(x : string) : string
-  x
+val int/serializer : serializer<int> =
+  Serializer(
+    show
+  ,
+    fn(x)
+      match parse-int(x) {
+        Nothing -> throw("Could not parse as int: " ++ x)
+        Just(i) -> i
+      }
+  )
 
-fun int/dec(x : string) : exn int
-  match parse-int(x) {
-    Nothing -> throw("Could not parse as int: " ++ x)
-    Just(i) -> i
-  }
-
-fun int/enc(x : int) : string
-  show(x)
-
-fun bool/dec(x : string) : exn bool
-  match x {
-    "True" -> True
-    "False" -> False
-    _ -> throw("Could not parse as bool: " ++ x)
-  }
-
-fun bool/enc(x : bool) : string
-  show(x)
+val bool/serializer : serializer<bool> =
+  Serializer(
+    show
+  ,
+    fn(x)
+      match x {
+        "True" -> True
+        "False" -> False
+        _ -> throw("Could not parse as bool: " ++ x)
+      }
+  )
 
 // Bookseller example
 
